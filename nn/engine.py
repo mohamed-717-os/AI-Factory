@@ -1,96 +1,73 @@
-class Value:
-    def __init__(self, data, _childs=()):
+import numpy as np
+
+class Matrix:
+    def __init__(self, data, _children=()):
+        if not isinstance(data, np.ndarray):
+            data = np.array(data)
         self.data = data
-        self._prev = set(_childs)
+        self._prev = set(_children)
 
         self.grad = 0
-        self._backword = lambda: None
+        self._backward = lambda: None
 
-    def __repr__(self):
-        return f"Value({self.data})"
-    
-    def __hash__(self):
-        return id(self)
-    
-    def __eq__(self, other):
-        if isinstance(other, Value):
-            return isinstance(other, Value) and self.data == other.data
 
     def __add__(self, other):
-        if isinstance(other, Value):
+        if isinstance(other, Matrix):
             other = other
         elif isinstance(other, (int, float)) and not isinstance(other, bool):
-            other = Value(other)
+            other = Matrix(other)
         else: 
-            raise TypeError(f"Wrong Type, {other!r} type should be 'Value', 'int' or float'")
+            raise TypeError(f"Wrong Type: {other!r} type should be 'Matrix', 'int' or float'")
         
-        out = Value(self.data + other.data, (self, other))
+        out = Matrix(self.data + other.data, (self, other))
 
-        def _backword():
+        def _backward():
             self.grad += out.grad
             other.grad += out.grad
-        out._backword = _backword
+        out._backward = _backward
 
         return out
 
     def __mul__(self, other):
-        if isinstance(other, Value):
+        if isinstance(other, Matrix):
             other = other
         elif isinstance(other, (int, float)) and not isinstance(other, bool):
-            other = Value(other)
+            other = Matrix(other)
         else: 
-            raise TypeError(f"Wrong Type, {other!r} type should be 'Value', 'int' or float'")
+            raise TypeError(f"Wrong Type: {other!r} type should be 'Matrix', 'int' or float'")
 
-        out = Value(self.data * other.data, (self, other))
+        out = Matrix(self.data * other.data, (self, other))
 
-        def _backword():
+        def _backward():
             self.grad += other.data * out.grad
             other.grad += self.data * out.grad
-        out._backword = _backword
+        out._backward = _backward
 
         return out
 
     def __pow__(self, num):
         if not (isinstance(num, (int, float)) and not isinstance(num, bool)):
-            raise TypeError(f"Wrong Type, {num!r} type should be 'int' or float'")
+            raise TypeError(f"Wrong Type: {num!r} type should be 'int' or float'")
 
-        out = Value(self.data ** num, (self,))
+        out = Matrix(self.data ** num, (self,))
 
-        def _backword():
-            self.grad += (num * self.data ** (num-1)) * out.grad
-        out._backword = _backword
+        def _backward():
+            self.grad += (num * self.data ** (num-1.0)) * out.grad
+        out._backward = _backward
 
         return out
             
 
     def relu(self):
-        out = Value(0 if self.data  < 0 else self.data, (self,))
+        out = Matrix(np.maximum(0, self.data), (self,))
 
-        def _backword():
+        def _backward():
             self.grad += (out.data > 0) * out.grad
-        out._backword = _backword
+        out._backward = _backward
 
         return out
 
-    def __neg___(self):
-        return self * -1
-
-    def __sub___(self, other):
-        return self + (-other)
-
-    def __dev___(self, other):
-        return self * other **-1
-
-    def __radd__(self, other):
-        return self + other
-
-    def __rmul__(self, other):
-        return self * other
-
-    def __rsub__(self, other):
-        return other + (-self)
-
-    def backword(self):
+    def backward(self):
         topo = []
         visited = set()
 
@@ -104,5 +81,42 @@ class Value:
 
         self.grad = 1
         for node in reversed(topo):
-            node._backword()
+            node._backward()
+
+    def __neg__(self):
+        return self * -1
+
+    def __sub__(self, other):
+        return self + (-other)
+
+    def __truediv__(self, other):
+        return self * other**-1.0
+
+    def __rtruediv__(self, other):
+        return other * self**-1.0
+
+    def __radd__(self, other):
+        return self + other
+
+    def __rmul__(self, other):
+        return self * other
+
+    def __rsub__(self, other):
+        return other + (-self)
+
+    def __iter__(self):
+        return iter(self.data)
+
+    def __repr__(self):
+        prefix = "Matrix("
+        body = np.array2string(self.data, separator=", ", prefix=prefix)
+        return f"{prefix}{body})"
+    
+    def __hash__(self):
+        return id(self)
+    
+    def __eq__(self, other):
+        if isinstance(other, Matrix):
+            return self.data == other.data
+        return TypeError(f"Wrong Type: {other!r} type should be 'Matrix'")
 
