@@ -1,44 +1,36 @@
 import numpy as np
+from engine import Matrix
 
-class neuron:
+class Neuron:
     def __init__(self, shape):
-        '''
-        inputs:
-            shape: (m, n) = (examples, features)
-            w: (m, n)
-            b: (m,)
-        '''
+        if len(shape) == 1:
+            shape = (1, shape[0])
 
-        self.m = shape[0]
-        self.n = 1 if len(shape) == 1 else shape[1]
+        self.params = {'w': Matrix(np.random.normal(loc=0, scale=1, size=(1, shape[1]))), 'b': Matrix(np.random.normal(loc=0, scale=1, size=(shape[0], 1)))}
 
-        self.w = np.random.normal(loc=0, scale=1, size=(self.m, self.n))
-        self.b = np.random.normal(loc=0, scale=1, size=1)
-
-        self.grad = 0
-        
-    
     def __call__(self, X, act='relu'):
         if len(X.shape) == 1:
-            X = X.reshape(-1, 1)
+            X = X.reshape(1, -1)
 
-        z = X @ self.w + self.b
+        z = X @ self.params['w'].T + self.params['b']
         if act == 'relu':
-            out, grad = self.relu(z)
+            z.relu()
 
-        self.gradw = grad
-        return out
-            
-    def relu(self, z):
-        out = np.maximum(0, z)
-        def grad(z):
-           return (z>0).astype(float)
+        return z
 
-        return out, grad(out)
+    def zero_params(self):
+        for k in self.params.keys():
+            self.params[k].data = np.zeros(self.params[k].shape)
 
-x = np.array([1,2,3,4,5])
+x = np.array([1,2,3,4,5]).reshape(-1, 1)
 y = np.array([2,4,6,7,9])
-n = neuron(x.shape)
-out = n(x)
-out
+n = Neuron(x.shape)
 
+for _ in range(1000):
+    y_pred = n(x)
+    L = ((y_pred - y.reshape(-1, 1)) ** 2).sum() / x.shape[0]
+    n.zero_params()
+    L.backward()
+    for k in n.params.keys():
+        n.params[k] -= 0.01 * n.params[k].grad
+    print(L)

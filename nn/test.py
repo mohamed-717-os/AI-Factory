@@ -1,6 +1,7 @@
 import pytest
 import torch
 from engine import Matrix
+import numpy as np
 
 ## Addition
 def test_add_with_value_and_scalar():
@@ -117,3 +118,14 @@ def test_matrix_operations():
     
     assert (x.data - xpt.detach().numpy()).sum() < 0.001
     assert (x.grad - xpt.grad.numpy()).sum() < 0.001
+
+def test_matrix_multiplication():
+    x = Matrix([[1,2,3], [4,5,6]])
+    y = Matrix([[7,8], [9,10], [11,12]])
+
+    z = x @ y
+    z.backward()
+    
+    assert (z - Matrix([[ 58,  64],[139, 154]])).sum() < 0.001
+    assert (x.grad - np.array([[ 7, 9, 11], [ 8, 10, 12]])).sum() < 0.001
+    assert (y.grad - np.array([[1, 4], [2, 5], [3, 6]])).sum() < 0.001

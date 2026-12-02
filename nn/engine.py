@@ -1,6 +1,8 @@
 import numpy as np
 
 class Matrix:
+    __array_ufunc__ = None # This makes our functions {+-*/@} override numpy universal functions (ufunc)
+
     def __init__(self, data, _children=()):
         if not isinstance(data, np.ndarray):
             data = np.array(data)
@@ -10,14 +12,10 @@ class Matrix:
         self.grad = 0
         self._backward = lambda: None
 
+        self.shape  = self.data.shape
 
     def __add__(self, other):
-        if isinstance(other, Matrix):
-            other = other
-        elif isinstance(other, (int, float)) and not isinstance(other, bool):
-            other = Matrix(other)
-        else: 
-            raise TypeError(f"Wrong Type: {other!r} type should be 'Matrix', 'int' or float'")
+        other = other if isinstance(other, Matrix) else Matrix(other)
         
         out = Matrix(self.data + other.data, (self, other))
 
@@ -29,12 +27,7 @@ class Matrix:
         return out
 
     def __mul__(self, other):
-        if isinstance(other, Matrix):
-            other = other
-        elif isinstance(other, (int, float)) and not isinstance(other, bool):
-            other = Matrix(other)
-        else: 
-            raise TypeError(f"Wrong Type: {other!r} type should be 'Matrix', 'int' or float'")
+        other = other if isinstance(other, Matrix) else Matrix(other)
 
         out = Matrix(self.data * other.data, (self, other))
 
@@ -44,6 +37,37 @@ class Matrix:
         out._backward = _backward
 
         return out
+
+    def __matmul__(self, other):
+        other = other if isinstance(other, Matrix) else Matrix(other)
+
+        out = Matrix(self.data @ other.data, (self, other))
+        
+        def _backward():
+            if isinstance(out.grad, (int, float)) and not isinstance(out.grad, bool):
+               out.grad = np.ones(out.shape) 
+            self.grad += out.grad @ other.data.T
+            other.grad += self.data.T @ out.grad
+        out._backward = _backward
+
+        return out
+
+    def __rmatmul__(self, other):
+        other = other if isinstance(other, Matrix) else Matrix(other)
+
+        return other @ self
+
+
+    @property
+    def T(self):
+        out = Matrix(self.data.T, (self,))
+
+        def _backward():
+            self.grad += out.grad.T
+        out._backward = _backward
+
+        return out
+
 
     def __pow__(self, num):
         if not (isinstance(num, (int, float)) and not isinstance(num, bool)):
@@ -83,6 +107,15 @@ class Matrix:
         for node in reversed(topo):
             node._backward()
 
+    def sum(self):
+        
+        out = Matrix(self.data.sum(), (self,))
+        def _backward():
+            self.grad += out.grad
+        out._backward = _backward
+
+        return out
+
     def __neg__(self):
         return self * -1
 
@@ -107,6 +140,9 @@ class Matrix:
     def __iter__(self):
         return iter(self.data)
 
+    def __getitem__(self, key):
+        return self.data[key]
+    
     def __repr__(self):
         prefix = "Matrix("
         body = np.array2string(self.data, separator=", ", prefix=prefix)
@@ -119,4 +155,9 @@ class Matrix:
         if isinstance(other, Matrix):
             return self.data == other.data
         return TypeError(f"Wrong Type: {other!r} type should be 'Matrix'")
+
+    def __isub__(self, other):
+        self.data -= other.data if isinstance(other, Matrix) else other
+        return self
+
 
