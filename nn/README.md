@@ -10,8 +10,7 @@ for epoch in range(1000):
     L = y_pred.mse(y)
     n.zero_grad()
     L.backward()
-    for k in n.params:
-        k.data -= 0.05 * k.grad
+    n.update(0.05)
     if epoch % 10 == 0:
         print(L)
 ```
@@ -28,8 +27,7 @@ for epoch in range(1000):
     L = y_pred.binary_loss(y)
     n.zero_grad()
     L.backward()
-    for k in n.params:
-        k.data -= 0.5 * k.grad
+    n.update(0.05)
     if epoch % 10 == 0:
         print(L)
 ```

@@ -9,6 +9,10 @@ class Module:
             except:
                 k.grad = np.zeros(k.grad)
 
+    def update(self, lr=0.01):
+        for k in self.params:
+            k.data -= lr * k.grad
+
 class Layer(Module):
     def __init__(self, shape, neurons=1):
         '''

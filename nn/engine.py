@@ -1,5 +1,6 @@
 import numpy as np
 
+E = 1e-10
 class Matrix:
     __array_ufunc__ = None # This makes our functions {+-*/@} override numpy universal functions (ufunc)
 
@@ -70,10 +71,10 @@ class Matrix:
         if not (isinstance(num, (int, float)) and not isinstance(num, bool)):
             raise TypeError(f"Wrong Type: {num!r} type should be 'int' or float'")
 
-        out = Matrix(self.data ** num, (self,))
+        out = Matrix((self.data + E) ** num, (self,))
 
         def _backward():
-            self.grad  = self.grad  + (num * self.data ** (num-1.0)) * out.grad
+            self.grad  = self.grad  + (num * (self.data + E) ** (num-1.0)) * out.grad
         out._backward = _backward
 
         return out
@@ -131,10 +132,10 @@ class Matrix:
         return out
 
     def log(self):
-        out = Matrix(np.log(self.data), (self,))
+        out = Matrix(np.log(self.data + E), (self,))
 
         def _backward():
-            self.grad  = self.grad  + (self.data ** -1.0) * out.grad
+            self.grad  = self.grad  + ((self.data + E) ** -1.0) * out.grad
         out._backward = _backward
 
         return out
