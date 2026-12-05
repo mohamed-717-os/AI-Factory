@@ -1,4 +1,13 @@
-## Regression Problem
+## Files
+
+`engine.py`  
+This file contains the implementation of the `Matrix` class, which compute the fuctions we need in neural networks.
+
+`nn.py`  
+Contains the implementation of the `MLP` class, which uses the `Matrix` class to build a multi-layer perceptron (MLP), with methods for forward propagation, backward propagation, and parameter updates.
+
+## Examples
+### Regression Problem
 
 ```python
 x = np.array([[1, 2, 3],[5, 8, 5],[3, 5, 3],[6,5,7],[2, 4, 2]])
@@ -11,11 +20,11 @@ for epoch in range(1000):
     n.zero_grad()
     L.backward()
     n.update(0.05)
-    if epoch % 10 == 0:
+    if epoch % 50 == 0:
         print(L)
 ```
 
-## Classification Problem
+### Classification Problem
 
 ```python
 x = np.array([[1, 2, 3],[5, 8, 5],[3, 5, 3],[6,5,7],[2, 4, 2]])
@@ -28,7 +37,7 @@ for epoch in range(1000):
     n.zero_grad()
     L.backward()
     n.update(0.05)
-    if epoch % 10 == 0:
+    if epoch % 50 == 0:
         print(L)
 ```
 
