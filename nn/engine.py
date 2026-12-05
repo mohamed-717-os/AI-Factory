@@ -5,14 +5,21 @@ class Matrix:
 
     def __init__(self, data, _children=()):
         if not isinstance(data, np.ndarray):
-            data = np.array(data)
+            if isinstance(data, list):
+                data = np.array(data)
+            else:
+                data = np.array([data])
         self.data = data
         self._prev = set(_children)
 
-        self.grad = 0
+        self.grad = np.zeros(data.shape)
         self._backward = lambda: None
 
         self.shape  = self.data.shape
+
+    #############################################################################################
+    ###############################      Operations       #######################################
+    #############################################################################################
 
     def __add__(self, other):
         other = other if isinstance(other, Matrix) else Matrix(other)
@@ -20,8 +27,8 @@ class Matrix:
         out = Matrix(self.data + other.data, (self, other))
 
         def _backward():
-            self.grad += out.grad
-            other.grad += out.grad
+            self.grad = self.grad + out.grad
+            other.grad = other.grad + out.grad
         out._backward = _backward
 
         return out
@@ -32,8 +39,8 @@ class Matrix:
         out = Matrix(self.data * other.data, (self, other))
 
         def _backward():
-            self.grad += other.data * out.grad
-            other.grad += self.data * out.grad
+            self.grad  = self.grad  + other.data * out.grad
+            other.grad  = other.grad  + self.data * out.grad
         out._backward = _backward
 
         return out
@@ -44,10 +51,11 @@ class Matrix:
         out = Matrix(self.data @ other.data, (self, other))
         
         def _backward():
+
             if isinstance(out.grad, (int, float)) and not isinstance(out.grad, bool):
                out.grad = np.ones(out.shape) 
-            self.grad += out.grad @ other.data.T
-            other.grad += self.data.T @ out.grad
+            self.grad  = self.grad  + out.grad @ other.data.T
+            other.grad  = other.grad  + self.data.T @ out.grad
         out._backward = _backward
 
         return out
@@ -58,17 +66,6 @@ class Matrix:
         return other @ self
 
 
-    @property
-    def T(self):
-        out = Matrix(self.data.T, (self,))
-
-        def _backward():
-            self.grad += out.grad.T
-        out._backward = _backward
-
-        return out
-
-
     def __pow__(self, num):
         if not (isinstance(num, (int, float)) and not isinstance(num, bool)):
             raise TypeError(f"Wrong Type: {num!r} type should be 'int' or float'")
@@ -76,42 +73,16 @@ class Matrix:
         out = Matrix(self.data ** num, (self,))
 
         def _backward():
-            self.grad += (num * self.data ** (num-1.0)) * out.grad
+            self.grad  = self.grad  + (num * self.data ** (num-1.0)) * out.grad
         out._backward = _backward
 
         return out
             
-
-    def relu(self):
-        out = Matrix(np.maximum(0, self.data), (self,))
-
-        def _backward():
-            self.grad += (out.data > 0) * out.grad
-        out._backward = _backward
-
-        return out
-
-    def backward(self):
-        topo = []
-        visited = set()
-
-        def build_topo(v):
-            if v not in visited:
-                visited.add(v)
-                for child in v._prev:
-                    build_topo(child)
-                topo.append(v)
-        build_topo(self)    
-
-        self.grad = 1
-        for node in reversed(topo):
-            node._backward()
-
     def sum(self):
         
         out = Matrix(self.data.sum(), (self,))
         def _backward():
-            self.grad += out.grad
+            self.grad  = self.grad  + out.grad
         out._backward = _backward
 
         return out
@@ -137,6 +108,76 @@ class Matrix:
     def __rsub__(self, other):
         return other + (-self)
 
+    #############################################################################################
+    ###############################         Functions       #####################################
+    #############################################################################################
+
+    def sigmoid(self):
+        out = Matrix(1/(1 + np.exp(-self.data)), (self,))
+
+        def _backward():
+            self.grad  = self.grad  + (out.data * (1 - out.data)) * out.grad
+        out._backward = _backward
+
+        return out
+
+    def relu(self):
+        out = Matrix(np.maximum(0, self.data), (self,))
+
+        def _backward():
+            self.grad  = self.grad  + (out.data > 0) * out.grad
+        out._backward = _backward
+
+        return out
+
+    def log(self):
+        out = Matrix(np.log(self.data), (self,))
+
+        def _backward():
+            self.grad  = self.grad  + (self.data ** -1.0) * out.grad
+        out._backward = _backward
+
+        return out
+
+
+    def binary_loss(self, other):
+        return -(other * self.log() + (1-other) * (1 - self).log()).sum() / self.data.size
+
+    def mse(self, other):
+        return ((other - self) ** 2).sum() / self.data.size
+
+    #############################################################################################
+    ###############################         Helpers       #######################################
+    #############################################################################################
+
+    @property
+    def T(self):
+        out = Matrix(self.data.T, (self,))
+
+        def _backward():
+            self.grad  = self.grad  + out.grad.T
+        out._backward = _backward
+
+        return out
+
+
+    def backward(self):
+        topo = []
+        visited = set()
+
+        def build_topo(v):
+            if v not in visited:
+                visited.add(v)
+                for child in v._prev:
+                    build_topo(child)
+                topo.append(v)
+        build_topo(self)    
+
+        self.grad = np.ones(self.shape)
+        for node in reversed(topo):
+            node._backward()
+
+
     def __iter__(self):
         return iter(self.data)
 
@@ -157,7 +198,7 @@ class Matrix:
         return TypeError(f"Wrong Type: {other!r} type should be 'Matrix'")
 
     def __isub__(self, other):
-        self.data -= other.data if isinstance(other, Matrix) else other
+        self.data = self.data - other.data if isinstance(other, Matrix) else other
         return self
 
 

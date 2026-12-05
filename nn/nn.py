@@ -1,36 +1,64 @@
 import numpy as np
 from engine import Matrix
 
-class Neuron:
-    def __init__(self, shape):
+class Module:
+    def zero_grad(self):
+        for k in self.params:
+            try:
+                k.grad = np.zeros(k.grad.shape)
+            except:
+                k.grad = np.zeros(k.grad)
+
+class Layer(Module):
+    def __init__(self, shape, neurons=1):
+        '''
+        shape: input shape (m, n) -> (examples, features)
+        neurons: number of neurons in the layer
+        '''
         if len(shape) == 1:
             shape = (1, shape[0])
 
-        self.params = {'w': Matrix(np.random.normal(loc=0, scale=1, size=(1, shape[1]))), 'b': Matrix(np.random.normal(loc=0, scale=1, size=(shape[0], 1)))}
+        self.neurons = neurons
+        self.shape = shape
+
+        self.params = [Matrix(np.random.normal(loc=0, scale=1, size=(neurons, shape[1]))), Matrix(np.random.normal(loc=0, scale=1, size=(shape[0], neurons)))]
 
     def __call__(self, X, act='relu'):
         if len(X.shape) == 1:
             X = X.reshape(1, -1)
 
-        z = X @ self.params['w'].T + self.params['b']
+        z = X @ self.params[0].T + self.params[1]
         if act == 'relu':
-            z.relu()
+            z = z.relu()
+        elif act == 'sig':
+            z = z.sigmoid()
+        elif act == 'linear':
+            pass
 
         return z
 
-    def zero_params(self):
-        for k in self.params.keys():
-            self.params[k].data = np.zeros(self.params[k].shape)
+    def __repr__(self):
+        '''Layer( input size x number of neurons) '''
+        return f'Layer({self.shape[1]}x{self.neurons})'
 
-x = np.array([1,2,3,4,5]).reshape(-1, 1)
-y = np.array([2,4,6,7,9])
-n = Neuron(x.shape)
 
-for _ in range(1000):
-    y_pred = n(x)
-    L = ((y_pred - y.reshape(-1, 1)) ** 2).sum() / x.shape[0]
-    n.zero_params()
-    L.backward()
-    for k in n.params.keys():
-        n.params[k] -= 0.01 * n.params[k].grad
-    print(L)
+class MLP(Module):
+    def __init__(self, shape, douts):
+        if not isinstance(shape, tuple):
+            raise TypeError(f'input shape should be a tuple')
+        if not isinstance(douts, list):
+            raise TypeError(f'output dimentions (douts) should be a list')
+
+        arc = [shape[1]] + douts
+        self.layers = [Layer((shape[0], arc[l]), arc[l+1]) for l in range(len(douts))]
+
+        self.params = [p for l in self.layers for p in l.params] 
+
+    def __call__(self, x, act='relu'):
+        out  = x
+        for layer in self.layers[:-1]:
+            out = layer(out)
+
+        out = self.layers[-1](out, act)
+        return out
+
